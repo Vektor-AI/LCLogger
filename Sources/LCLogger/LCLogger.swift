@@ -14,9 +14,9 @@ public final class LCLogger {
     internal static let logs = CurrentValueSubject<[LCLoggerLog], Never>([])
 
     /// Guards the counters and the line buffer, which any thread may change.
-    /// It is shared by every logger because the buffer is. It is not
-    /// recursive: a subscriber of `logs` runs while it is held and must not log.
-    private static let lock = NSLock()
+    /// Shared by every logger because the buffer is. Recursive because a
+    /// subscriber of `logs` runs while it is held and may call a logger.
+    private static let lock = NSRecursiveLock()
     
     public var enabled: Bool = true {
         didSet { outputStream.enabled = enabled }

@@ -1,4 +1,5 @@
 import XCTest
+import Combine
 @testable import LCLogger
 
 /// Loggers are called from any thread. The counters belong to one logger, the
@@ -33,5 +34,17 @@ final class LCLoggerThreadSafetyTests: XCTestCase {
         XCTAssertEqual(lines.count, calls)
         let lost = Set((0..<calls).map { "msg-\($0)" }).subtracting(lines)
         XCTAssertTrue(lost.isEmpty, "\(lost.count) lines were lost")
+    }
+
+    func testASubscriberOfTheBufferMayCallALogger() {
+        let logger = LCLogger.shared()
+        // Called once with the buffer as it is and once per line.
+        let subscription = LCLogger.logs.sink { _ in logger.construct() }
+
+        logger.log("msg")
+        subscription.cancel()
+
+        XCTAssertEqual(logger.countOfInit, 2)
+        XCTAssertEqual(LCLogger.logs.value.map(\.message), ["msg"])
     }
 }
