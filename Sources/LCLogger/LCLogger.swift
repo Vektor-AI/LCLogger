@@ -12,13 +12,18 @@ public final class LCLogger {
     /// memory without bound.
     internal static let maxStoredLogs = 1000
     internal static let logs = CurrentValueSubject<[LCLoggerLog], Never>([])
+
+    /// Guards the counters and the line buffer, which any thread may change.
+    /// Shared by every logger because the buffer is. Recursive because a
+    /// subscriber of `logs` runs while it is held and may call a logger.
+    private static let lock = NSRecursiveLock()
     
     public var enabled: Bool = true {
         didSet { outputStream.enabled = enabled }
     }
     private var outputStream: OutputStream
-    private var countOfInit = 0
-    private var countOfDeinit = 0
+    internal private(set) var countOfInit = 0
+    internal private(set) var countOfDeinit = 0
     
     private init(prefix: String?, suffix: String?) {
         outputStream = OutputStream(
@@ -41,6 +46,8 @@ public final class LCLogger {
         let log = LCLoggerLog(message: message, type: type, filePath: filePath, line: line)
         outputStream.write(log.formattedMessage)
         guard enabled else { return }
+        LCLogger.lock.lock()
+        defer { LCLogger.lock.unlock() }
         var logs = LCLogger.logs.value
         logs.append(log)
         if logs.count > LCLogger.maxStoredLogs {
@@ -95,11 +102,15 @@ public extension LCLogger {
 // MARK: - Private Methods
 private extension LCLogger {
     func getInitCount() -> Int {
+        LCLogger.lock.lock()
+        defer { LCLogger.lock.unlock() }
         countOfInit += 1
         return countOfInit
     }
     
     func getDeinitCount() -> Int {
+        LCLogger.lock.lock()
+        defer { LCLogger.lock.unlock() }
         countOfDeinit += 1
         return countOfDeinit
     }
